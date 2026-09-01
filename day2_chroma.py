@@ -56,7 +56,7 @@ else:
 
 
 # ── 5. Ask a question ──
-question = "how do I stay logged in without signing in again?"
+question = "what is inside a JWT?"
 
 results = collection.query(
     query_embeddings=[embed(question)],   # embed the QUESTION only
