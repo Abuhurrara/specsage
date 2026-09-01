@@ -24,7 +24,7 @@ def chunk_text(text, chunk_size, overlap):
 
 
 # Try it with small numbers so we can SEE it
-pieces = chunk_text(text, chunk_size=150, overlap=30)
+pieces = chunk_text(text, chunk_size=300, overlap=50)
 
 print(f"Original text length: {len(text)} characters")
 print(f"Number of chunks: {len(pieces)}\n")
