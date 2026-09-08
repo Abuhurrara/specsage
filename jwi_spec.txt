@@ -1,0 +1,15 @@
+JSON Web Token (JWT) is a compact, URL-safe means of representing claims to be transferred between two parties. The claims in a JWT are encoded as a JSON object that is used as the payload of a JSON Web Signature (JWS) structure or as the plaintext of a JSON Web Encryption (JWE) structure, enabling the claims to be digitally signed or integrity protected with a Message Authentication Code (MAC) and/or encrypted.
+
+A JWT is represented as a sequence of URL-safe parts separated by period characters. Each part contains a base64url-encoded value. The number of parts in the JWT depends on the representation being used, either JWS or JWE. In the JWS representation, a JWT consists of a header, a payload, and a signature, in that order.
+
+The JOSE Header describes the cryptographic operations applied to the JWT. It is a JSON object containing the parameters describing the operations used. The header typically includes the type of token, which is JWT, and the signing algorithm being used, such as HMAC SHA-256 or RSA.
+
+The JWT Claims Set is a JSON object that contains the claims conveyed by the JWT. A claim is a piece of information asserted about a subject. Each claim name within the object is unique. Claims can be registered claims, public claims, or private claims.
+
+Registered claim names include: iss which identifies the issuer of the JWT, sub which identifies the subject, aud which identifies the audience, exp which defines the expiration time after which the JWT must not be accepted, and iat which identifies the time the JWT was issued.
+
+The expiration time claim, exp, identifies the expiration time on or after which the JWT must not be accepted for processing. The processing of this claim requires that the current date and time must be before the expiration date and time listed in the claim. Implementers may provide for some small leeway to account for clock skew.
+
+To create a signed JWT, the JWS Signature is computed over the header and the payload. The signature ensures that the token has not been tampered with. Anyone who has the token can read the header and payload because they are only base64url-encoded, not encrypted. Therefore, sensitive information should not be placed in a JWT unless it is encrypted.
+
+Validating a JWT involves several steps. The receiver must verify that the token is well-formed, check the signature against the expected key, confirm the token has not expired by checking the exp claim, and validate that the issuer and audience match the expected values.
