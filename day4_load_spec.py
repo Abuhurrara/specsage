@@ -4,16 +4,16 @@ import os
 from dotenv import load_dotenv
 
 load_dotenv()
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+client_ai = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
 
 # ── Day 1: turn text into an address ──
 def embed(text: str):
-    result = genai.embed_content(
+    result = client_ai.models.embed_content(
         model="gemini-embedding-2",
         content=text
     )
-    return result["embedding"]
+    return list(result.embeddings[0].values)
 
 
 # ── Day 3: cut big text into overlapping pieces ──
