@@ -1,5 +1,5 @@
 import chromadb
-import google.generativeai as genai
+from google import genai
 import os
 from dotenv import load_dotenv
 
@@ -10,7 +10,7 @@ genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 # ── Day 1: turn text into an address ──
 def embed(text: str):
     result = genai.embed_content(
-        model="models/text-embedding-004",
+        model="gemini-embedding-2",
         content=text
     )
     return result["embedding"]
