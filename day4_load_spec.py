@@ -17,7 +17,7 @@ def embed(text: str):
 
 
 # ── Day 3: cut big text into overlapping pieces ──
-def chunk_text(text, chunk_size=150, overlap=30):
+def chunk_text(text, chunk_size=600, overlap=100):
     chunks = []
     start = 0
     while start < len(text):
