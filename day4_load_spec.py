@@ -11,13 +11,13 @@ client_ai = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 def embed(text: str):
     result = client_ai.models.embed_content(
         model="gemini-embedding-2",
-        content=text
+        contents=text
     )
     return list(result.embeddings[0].values)
 
 
 # ── Day 3: cut big text into overlapping pieces ──
-def chunk_text(text, chunk_size=600, overlap=100):
+def chunk_text(text, chunk_size=150, overlap=30):
     chunks = []
     start = 0
     while start < len(text):
@@ -62,7 +62,7 @@ print(f"Stored {len(chunks)} chunks.\n")
 
 
 # ── Step 5: ask a real question ──
-question = "when should a JWT be rejected for being too old?"
+question = "can anyone read what is inside a token?"
 
 results = collection.query(
     query_embeddings=[embed(question)],
