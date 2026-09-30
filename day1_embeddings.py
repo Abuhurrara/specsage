@@ -1,18 +1,5 @@
-from google import genai
 import numpy as np
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-
-
-def embed(text: str):
-    result = client.models.embed_content(
-        model="gemini-embedding-2",
-        contents=text,
-    )
-    return np.array(result.embeddings[0].values)
+from embeddings import embed
 
 
 def similarity(vec_a, vec_b):
@@ -20,7 +7,9 @@ def similarity(vec_a, vec_b):
     Cosine similarity: how close two vectors point in the same direction.
     Returns a number between -1 and 1. Higher = more similar in meaning.
     """
-    return np.dot(vec_a, vec_b) / (np.linalg.norm(vec_a) * np.linalg.norm(vec_b))
+    a = np.array(vec_a)
+    b = np.array(vec_b)
+    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
 
 
 # ── The question we want to match against ──

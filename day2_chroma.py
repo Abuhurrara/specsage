@@ -1,20 +1,5 @@
 import chromadb
-from google import genai
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-client_ai = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-
-
-# ── Our embedding function (same idea as Day 1) ──
-def embed(text: str):
-    """Turn text into its address on the meaning-map."""
-    result = client_ai.models.embed_content(
-        model="gemini-embedding-2",
-        contents=text,
-    )
-    return list(result.embeddings[0].values)
+from embeddings import embed
 
 
 # ── 1. Create a persistent database ──

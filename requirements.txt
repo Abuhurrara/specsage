@@ -2,3 +2,4 @@ google-genai
 chromadb
 flask
 python-dotenv
+numpy
