@@ -1,19 +1,19 @@
 import chromadb
-import google.generativeai as genai
+from google import genai
 import os
 from dotenv import load_dotenv
 from flask import Flask, request, jsonify
 
 load_dotenv()
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+client_ai = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
 
 def embed(text: str):
-    result = genai.embed_content(
-        model="models/text-embedding-004",
-        content=text
+    result = client_ai.models.embed_content(
+        model="gemini-embedding-2",
+        contents=text,
     )
-    return result["embedding"]
+    return list(result.embeddings[0].values)
 
 
 def chunk_text(text, chunk_size=600, overlap=100):
@@ -29,9 +29,7 @@ def chunk_text(text, chunk_size=600, overlap=100):
 
 client = chromadb.PersistentClient(path="specsage_db")
 
-model = genai.GenerativeModel(
-    model_name="gemini-2.5-flash",
-    system_instruction="""You are SpecSage, an assistant that explains
+SYSTEM_PROMPT = """You are SpecSage, an assistant that explains
 authentication specs (JWT, OAuth, OIDC) in simple, clear language.
 
 You will be given numbered passages from the real spec, like [1], [2].
@@ -43,7 +41,6 @@ Rules:
   claim [1]."
 - If the passages don't answer the question, say so honestly.
 - Keep the answer short and in plain English."""
-)
 
 
 # ── Setup: build the database once, only if it's empty ──
@@ -91,7 +88,11 @@ Question: {question}
 
 Answer using only the passages above, citing [1] or [2] as needed."""
 
-    response = model.generate_content(prompt)
+    response = client_ai.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=prompt,
+        config={"system_instruction": SYSTEM_PROMPT},
+    )
 
     sources = [
         {"citation": i, "chunk_id": cid, "preview": text[:150].strip() + "..."}
