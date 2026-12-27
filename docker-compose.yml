@@ -1,6 +1,7 @@
 name: specsage
 
 x-backend: &backend
+  image: specsage-backend
   build: ./backend
   env_file:
     - path: .env
