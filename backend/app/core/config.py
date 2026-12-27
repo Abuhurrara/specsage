@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     invitation_days: int = Field(7, ge=1, le=30)
 
     # Limits. Daily limits reset at midnight UTC.
+    signups_per_hour: int = Field(10, ge=1)  # from each network address
     questions_per_minute: int = Field(10, ge=1)  # for each person or API key
     uploads_per_hour: int = Field(30, ge=1)  # for each person
     daily_questions: int = Field(100, ge=1)  # for each workspace

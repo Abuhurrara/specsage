@@ -100,6 +100,15 @@ async def test_guessing_across_accounts_is_limited(new_client):
     assert (await attacker.post(f"{API}/auth/login", json=body)).status_code == 429
 
 
+async def test_sign_ups_are_limited(new_client, configure):
+    configure(signups_per_hour=1)
+    results = []
+    for n in range(2):
+        body = {"email": f"new{n}@example.com", "password": "correct horse battery"}
+        results.append(await new_client().post(f"{API}/auth/register", json=body))
+    assert [r.status_code for r in results] == [204, 429]
+
+
 @pytest.mark.parametrize(
     ("proxies", "header", "expected"),
     [

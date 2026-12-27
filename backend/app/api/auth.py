@@ -33,7 +33,7 @@ async def register(
     address: ClientAddressDep,
 ) -> Response:
     """Create an account and sign in. The session is set as an httpOnly cookie."""
-    await limiter.check((f"register:{address}", 10, HOUR))
+    await limiter.check((f"register:{address}", settings.signups_per_hour, HOUR))
     user = await accounts.register(
         session,
         manager,
