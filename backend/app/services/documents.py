@@ -10,10 +10,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.errors import AppError
 from app.models import Document, DocumentChunk, DocumentFile
 from app.rag.parsing import DocumentError, detect_file_type
 from app.rag.text import clean_text
+from app.services.access import Principal
+from app.services.limits import use_daily_allowance
 
 _EXTENSIONS = {"pdf": (".pdf",), "docx": (".docx",), "txt": (".txt", ".text", ".md")}
 
@@ -32,7 +35,11 @@ def clean_file_name(name: str | None) -> str:
 
 
 async def create_document(
-    session: AsyncSession, workspace_id: uuid.UUID, file_name: str | None, data: bytes
+    session: AsyncSession,
+    member: Principal,
+    settings: Settings,
+    file_name: str | None,
+    data: bytes,
 ) -> Document:
     name = clean_file_name(file_name)
     if not data:
@@ -48,8 +55,28 @@ async def create_document(
             HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
         )
 
+    # This also locks the counter, so parallel uploads are checked one after another.
+    await use_daily_allowance(
+        session,
+        f"daily-uploads:{member.workspace_id}",
+        settings.daily_uploads,
+        "Your workspace has reached its upload limit for today.",
+    )
+    stored = await session.scalar(
+        select(func.count())
+        .select_from(Document)
+        .where(Document.workspace_id == member.workspace_id)
+    )
+    if (stored or 0) >= settings.max_documents:
+        raise AppError(
+            "too_many_documents",
+            f"A workspace can hold {settings.max_documents} documents. Delete some first.",
+            HTTPStatus.CONFLICT,
+        )
+
     document = Document(
-        workspace_id=workspace_id,
+        workspace_id=member.workspace_id,
+        uploaded_by=member.user_id,
         name=name,
         file_type=file_type,
         size_bytes=len(data),
@@ -123,10 +150,14 @@ async def get_passage(
     return document, chunk
 
 
-async def delete_document(
-    session: AsyncSession, workspace_id: uuid.UUID, document_id: uuid.UUID
-) -> None:
+async def delete_document(session: AsyncSession, member: Principal, document_id: uuid.UUID) -> None:
     """Delete the file, its chunks and its vectors. The database cascades from the document."""
-    document = await get_document(session, workspace_id, document_id)
+    document = await get_document(session, member.workspace_id, document_id)
+    if not member.is_owner and document.uploaded_by != member.user_id:
+        raise AppError(
+            "not_allowed",
+            "Only an owner or the person who uploaded a document can delete it.",
+            HTTPStatus.FORBIDDEN,
+        )
     await session.delete(document)
     await session.commit()

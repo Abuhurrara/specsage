@@ -39,6 +39,8 @@ from app.rag.prompts import (
 from app.rag.rerank import select_passages
 from app.rag.retrieval import Passage, retrieve
 from app.rag.text import is_arabic
+from app.services.access import Principal
+from app.services.limits import use_daily_allowance
 
 logger = logging.getLogger(__name__)
 
@@ -100,15 +102,22 @@ class Answering:
         self._settings = settings
 
     async def prepare(
-        self, workspace_id: uuid.UUID, question: str, conversation_id: uuid.UUID | None
+        self, caller: Principal, question: str, conversation_id: uuid.UUID | None
     ) -> PreparedQuestion:
+        workspace_id = caller.workspace_id
         async with self._sessions() as session, session.begin():
             history: list[tuple[str, str]] = []
             if conversation_id is not None:
-                history = await self._history(session, workspace_id, conversation_id)
+                history = await self._history(session, caller, conversation_id)
             await self._check_documents(session, workspace_id)
+            await self._use_allowance(session, workspace_id)
             if conversation_id is None:
-                conversation = Conversation(workspace_id=workspace_id, title=question[:120])
+                conversation = Conversation(
+                    workspace_id=workspace_id,
+                    user_id=caller.user_id,
+                    api_key_id=caller.api_key_id,
+                    title=question[:120],
+                )
                 session.add(conversation)
                 await session.flush()
                 conversation_id = conversation.id
@@ -122,12 +131,27 @@ class Answering:
             )
         return PreparedQuestion(workspace_id, conversation_id, question, history)
 
+    async def _use_allowance(self, session: AsyncSession, workspace_id: uuid.UUID) -> None:
+        # The total protects the AI quota, which every workspace shares.
+        await use_daily_allowance(
+            session,
+            f"daily-questions:{workspace_id}",
+            self._settings.daily_questions,
+            "Your workspace has reached its question limit for today.",
+        )
+        await use_daily_allowance(
+            session,
+            "daily-questions-total",
+            self._settings.daily_questions_total,
+            "SpecSage has reached its question limit for today.",
+        )
+
     async def _history(
-        self, session: AsyncSession, workspace_id: uuid.UUID, conversation_id: uuid.UUID
+        self, session: AsyncSession, caller: Principal, conversation_id: uuid.UUID
     ) -> list[tuple[str, str]]:
         exists = await session.scalar(
             select(Conversation.id).where(
-                Conversation.id == conversation_id, Conversation.workspace_id == workspace_id
+                Conversation.id == conversation_id, caller.owns_conversation()
             )
         )
         if exists is None:
@@ -138,7 +162,7 @@ class Answering:
             select(Message.role, Message.content)
             .where(
                 Message.conversation_id == conversation_id,
-                Message.workspace_id == workspace_id,
+                Message.workspace_id == caller.workspace_id,
                 Message.status.is_distinct_from(AnswerStatus.ERROR),
             )
             .order_by(Message.sequence.desc())

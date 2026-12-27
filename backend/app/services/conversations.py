@@ -1,4 +1,4 @@
-"""Chat history. Every query is limited to one workspace."""
+"""Chat history. Every query is limited to one workspace and to the caller's own chats."""
 
 import uuid
 from collections.abc import Sequence
@@ -10,14 +10,15 @@ from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError
 from app.models import Conversation, Message
+from app.services.access import Principal
 
 
 async def list_conversations(
-    session: AsyncSession, workspace_id: uuid.UUID, limit: int, offset: int
+    session: AsyncSession, caller: Principal, limit: int, offset: int
 ) -> Sequence[Conversation]:
     rows = await session.scalars(
         select(Conversation)
-        .where(Conversation.workspace_id == workspace_id)
+        .where(caller.owns_conversation())
         .order_by(Conversation.created_at.desc(), Conversation.id)
         .limit(limit)
         .offset(offset)
@@ -26,12 +27,10 @@ async def list_conversations(
 
 
 async def get_conversation(
-    session: AsyncSession, workspace_id: uuid.UUID, conversation_id: uuid.UUID
+    session: AsyncSession, caller: Principal, conversation_id: uuid.UUID
 ) -> Conversation:
     conversation = await session.scalar(
-        select(Conversation).where(
-            Conversation.id == conversation_id, Conversation.workspace_id == workspace_id
-        )
+        select(Conversation).where(Conversation.id == conversation_id, caller.owns_conversation())
     )
     if conversation is None:
         raise AppError(
@@ -41,11 +40,14 @@ async def get_conversation(
 
 
 async def get_messages(
-    session: AsyncSession, workspace_id: uuid.UUID, conversation_id: uuid.UUID
+    session: AsyncSession, caller: Principal, conversation_id: uuid.UUID
 ) -> Sequence[Message]:
+    await get_conversation(session, caller, conversation_id)
     rows = await session.scalars(
         select(Message)
-        .where(Message.conversation_id == conversation_id, Message.workspace_id == workspace_id)
+        .where(
+            Message.conversation_id == conversation_id, Message.workspace_id == caller.workspace_id
+        )
         .options(selectinload(Message.citations))
         .order_by(Message.sequence)
     )
@@ -53,7 +55,7 @@ async def get_messages(
 
 
 async def delete_conversation(
-    session: AsyncSession, workspace_id: uuid.UUID, conversation_id: uuid.UUID
+    session: AsyncSession, caller: Principal, conversation_id: uuid.UUID
 ) -> None:
-    await session.delete(await get_conversation(session, workspace_id, conversation_id))
+    await session.delete(await get_conversation(session, caller, conversation_id))
     await session.commit()

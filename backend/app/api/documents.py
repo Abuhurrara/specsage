@@ -5,10 +5,11 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, File, Query, Response, UploadFile
 
-from app.api.deps import SessionDep, SettingsDep, WorkspaceDep
+from app.api.deps import MemberDep, RateLimiterDep, ReaderDep, SessionDep, SettingsDep
 from app.core.errors import AppError
 from app.schemas.documents import DocumentList, DocumentOut, PassageOut
 from app.services import documents
+from app.services.limits import HOUR
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -23,10 +24,12 @@ _MEDIA_TYPES = {
 async def upload_document(
     file: Annotated[UploadFile, File()],
     session: SessionDep,
-    workspace_id: WorkspaceDep,
+    member: MemberDep,
     settings: SettingsDep,
+    limiter: RateLimiterDep,
 ) -> DocumentOut:
     """Upload a PDF, DOCX or TXT file. Processing continues in the background."""
+    await limiter.check((f"upload:{member.actor}", settings.uploads_per_hour, HOUR))
     data = await file.read(settings.max_upload_bytes + 1)
     if len(data) > settings.max_upload_bytes:
         raise AppError(
@@ -34,36 +37,34 @@ async def upload_document(
             f"The file is larger than {settings.max_upload_mb} MB.",
             413,
         )
-    document = await documents.create_document(session, workspace_id, file.filename, data)
+    document = await documents.create_document(session, member, settings, file.filename, data)
     return DocumentOut.model_validate(document)
 
 
 @router.get("")
 async def list_documents(
     session: SessionDep,
-    workspace_id: WorkspaceDep,
+    reader: ReaderDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> DocumentList:
-    items, total = await documents.list_documents(session, workspace_id, limit, offset)
+    items, total = await documents.list_documents(session, reader.workspace_id, limit, offset)
     return DocumentList(items=[DocumentOut.model_validate(item) for item in items], total=total)
 
 
 @router.get("/{document_id}")
 async def get_document(
-    document_id: uuid.UUID, session: SessionDep, workspace_id: WorkspaceDep
+    document_id: uuid.UUID, session: SessionDep, reader: ReaderDep
 ) -> DocumentOut:
     return DocumentOut.model_validate(
-        await documents.get_document(session, workspace_id, document_id)
+        await documents.get_document(session, reader.workspace_id, document_id)
     )
 
 
 @router.get("/{document_id}/file")
-async def get_file(
-    document_id: uuid.UUID, session: SessionDep, workspace_id: WorkspaceDep
-) -> Response:
+async def get_file(document_id: uuid.UUID, session: SessionDep, reader: ReaderDep) -> Response:
     """The original file. PDFs open in the browser; add #page=5 to open a cited page."""
-    document, data = await documents.get_file(session, workspace_id, document_id)
+    document, data = await documents.get_file(session, reader.workspace_id, document_id)
     disposition = "inline" if document.file_type == "pdf" else "attachment"
     return Response(
         data,
@@ -78,10 +79,12 @@ async def get_file(
 
 @router.get("/{document_id}/passages/{passage_id}")
 async def get_passage(
-    document_id: uuid.UUID, passage_id: uuid.UUID, session: SessionDep, workspace_id: WorkspaceDep
+    document_id: uuid.UUID, passage_id: uuid.UUID, session: SessionDep, reader: ReaderDep
 ) -> PassageOut:
     """The source text behind a citation."""
-    document, chunk = await documents.get_passage(session, workspace_id, document_id, passage_id)
+    document, chunk = await documents.get_passage(
+        session, reader.workspace_id, document_id, passage_id
+    )
     return PassageOut(
         id=chunk.id,
         document_id=document.id,
@@ -93,8 +96,9 @@ async def get_passage(
 
 
 @router.delete("/{document_id}", status_code=HTTPStatus.NO_CONTENT)
-async def delete_document(
-    document_id: uuid.UUID, session: SessionDep, workspace_id: WorkspaceDep
-) -> None:
-    """Delete a document together with its passages and vectors."""
-    await documents.delete_document(session, workspace_id, document_id)
+async def delete_document(document_id: uuid.UUID, session: SessionDep, member: MemberDep) -> None:
+    """Delete a document together with its passages and vectors.
+
+    Owners can delete any document. Members can delete the ones they uploaded.
+    """
+    await documents.delete_document(session, member, document_id)

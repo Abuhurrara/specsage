@@ -2,22 +2,24 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import chat, documents, health
+from app.api import auth, chat, documents, health, workspaces
 from app.core.config import get_settings
-from app.core.db import get_engine, get_sessionmaker
+from app.core.db import get_engine
 from app.core.errors import register_error_handlers
 from app.core.logging import configure_logging
-from app.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
-from app.services.workspaces import ensure_local_workspace
+from app.core.middleware import (
+    BodySizeLimitMiddleware,
+    OriginCheckMiddleware,
+    RequestContextMiddleware,
+)
 
 _FORM_OVERHEAD_BYTES = 64 * 1024  # multipart boundaries and headers around the file
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    async with get_sessionmaker()() as session:
-        await ensure_local_workspace(session)
     yield
     await get_engine().dispose()
 
@@ -35,10 +37,22 @@ def create_app() -> FastAPI:
     app.add_middleware(
         BodySizeLimitMiddleware, max_bytes=settings.max_upload_bytes + _FORM_OVERHEAD_BYTES
     )
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.frontend_origins)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.frontend_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "X-CSRF-Token", "X-Request-ID"],
+        expose_headers=["X-Request-ID", "Retry-After"],
+    )
     app.add_middleware(RequestContextMiddleware)  # added last, so it runs first
 
     app.include_router(health.router)
     api = APIRouter(prefix="/api/v1")
+    api.include_router(auth.router)
+    api.include_router(workspaces.me)
+    api.include_router(workspaces.router)
     api.include_router(documents.router)
     api.include_router(chat.router)
     app.include_router(api)

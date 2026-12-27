@@ -39,6 +39,9 @@ class RequestContextMiddleware:
                 headers = MutableHeaders(scope=message)
                 headers["X-Request-ID"] = request_id
                 headers["X-Content-Type-Options"] = "nosniff"
+                headers.setdefault("Referrer-Policy", "no-referrer")
+                if scope["path"].startswith("/api/"):
+                    headers.setdefault("Cache-Control", "no-store")
             await send(message)
 
         try:
@@ -118,3 +121,31 @@ class BodySizeLimitMiddleware:
             await self.app(scope, limited_receive, tracked_send)
         if exceeded and not started:
             await too_large(scope, receive, send)
+
+
+class OriginCheckMiddleware:
+    """Refuse changes that a browser sends on behalf of another website.
+
+    This also covers sign-in and sign-up, where there is no session and so no CSRF token yet.
+    Programs that are not browsers send neither header and pass through.
+    """
+
+    def __init__(self, app: ASGIApp, allowed_origins: list[str]) -> None:
+        self.app = app
+        self.allowed_origins = frozenset(allowed_origins)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] not in ("GET", "HEAD", "OPTIONS"):
+            headers = Headers(scope=scope)
+            origin = headers.get("origin")
+            if origin is None:
+                foreign = headers.get("sec-fetch-site") in ("cross-site", "same-site")
+            else:
+                foreign = origin not in self.allowed_origins
+            if foreign:
+                response = JSONResponse(
+                    error_body("origin_not_allowed", "This website may not use the API."), 403
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)

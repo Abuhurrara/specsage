@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from app.api.deps import AnsweringDep, SessionDep, WorkspaceDep
+from app.api.deps import AnsweringDep, RateLimiterDep, ReaderDep, SessionDep, SettingsDep
 from app.core.errors import AppError, error_body
 from app.models import Message
 from app.schemas.chat import (
@@ -19,15 +19,21 @@ from app.schemas.chat import (
 )
 from app.services import conversations
 from app.services.answering import Delta, Done, PreparedQuestion, Progress
+from app.services.limits import MINUTE
 
 router = APIRouter(tags=["chat"])
 
 
 async def prepare_question(
-    body: AskRequest, answering: AnsweringDep, workspace_id: WorkspaceDep
+    body: AskRequest,
+    caller: ReaderDep,  # listed first, so strangers learn nothing about the configuration
+    limiter: RateLimiterDep,
+    settings: SettingsDep,
+    answering: AnsweringDep,
 ) -> PreparedQuestion:
     # A dependency, so that these errors get a normal HTTP status before streaming starts.
-    return await answering.prepare(workspace_id, body.question, body.conversation_id)
+    await limiter.check((f"ask:{caller.actor}", settings.questions_per_minute, MINUTE))
+    return await answering.prepare(caller, body.question, body.conversation_id)
 
 
 PreparedDep = Annotated[PreparedQuestion, Depends(prepare_question)]
@@ -79,20 +85,20 @@ async def ask_stream(
 @router.get("/conversations")
 async def list_conversations(
     session: SessionDep,
-    workspace_id: WorkspaceDep,
+    caller: ReaderDep,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> list[ConversationOut]:
-    rows = await conversations.list_conversations(session, workspace_id, limit, offset)
+    rows = await conversations.list_conversations(session, caller, limit, offset)
     return [ConversationOut.model_validate(row) for row in rows]
 
 
 @router.get("/conversations/{conversation_id}")
 async def get_conversation(
-    conversation_id: uuid.UUID, session: SessionDep, workspace_id: WorkspaceDep
+    conversation_id: uuid.UUID, session: SessionDep, caller: ReaderDep
 ) -> ConversationDetail:
-    conversation = await conversations.get_conversation(session, workspace_id, conversation_id)
-    messages = await conversations.get_messages(session, workspace_id, conversation_id)
+    conversation = await conversations.get_conversation(session, caller, conversation_id)
+    messages = await conversations.get_messages(session, caller, conversation_id)
     return ConversationDetail(
         id=conversation.id,
         title=conversation.title,
@@ -103,6 +109,6 @@ async def get_conversation(
 
 @router.delete("/conversations/{conversation_id}", status_code=HTTPStatus.NO_CONTENT)
 async def delete_conversation(
-    conversation_id: uuid.UUID, session: SessionDep, workspace_id: WorkspaceDep
+    conversation_id: uuid.UUID, session: SessionDep, caller: ReaderDep
 ) -> None:
-    await conversations.delete_conversation(session, workspace_id, conversation_id)
+    await conversations.delete_conversation(session, caller, conversation_id)
