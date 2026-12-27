@@ -58,6 +58,7 @@ class MeOut(BaseModel):
     active_workspace_id: uuid.UUID | None
     workspaces: list[WorkspaceOut]
     max_upload_mb: int
+    ai_configured: bool  # without it, documents wait and questions are refused
 
 
 class WorkspaceChoice(BaseModel):

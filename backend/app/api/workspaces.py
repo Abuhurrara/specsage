@@ -15,6 +15,7 @@ from app.api.deps import (
 from app.core.errors import AppError
 from app.core.tokens import csrf_token, hash_token
 from app.models import UserSession
+from app.providers.factory import is_configured
 from app.schemas.accounts import (
     ApiKeyCreate,
     ApiKeyCreated,
@@ -55,6 +56,7 @@ async def get_me(caller: SignedInDep, session: SessionDep, settings: SettingsDep
             for workspace, role in memberships
         ],
         max_upload_mb=settings.max_upload_mb,
+        ai_configured=is_configured(settings),
     )
 
 

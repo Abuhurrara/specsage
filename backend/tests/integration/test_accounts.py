@@ -34,6 +34,12 @@ async def test_sign_up_creates_a_workspace_and_signs_in(new_client, sessions):
     assert not user.is_superuser
 
 
+async def test_missing_ai_key_is_reported(client, configure):
+    assert (await client.get(f"{API}/me")).json()["ai_configured"] is True
+    configure(ai_provider="gemini", embedding_provider=None, gemini_api_key=None)
+    assert (await client.get(f"{API}/me")).json()["ai_configured"] is False
+
+
 async def test_session_cookie_is_protected(new_client, sessions):
     response = await new_client().post(f"{API}/auth/register", json=SARA)
     cookie = response.headers["set-cookie"].lower()
