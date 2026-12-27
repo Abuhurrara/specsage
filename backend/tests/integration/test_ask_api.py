@@ -129,12 +129,14 @@ async def test_stream(client, leave_policy, use):
     use(ScriptedGenerator(["Annual leave ", "is 25 days [", "1]. ", "Enjoy", " [8]."]))
     response = await client.post(f"{URL}/stream", json=QUESTION)
     assert response.headers["content-type"].startswith("text/event-stream")
+    assert "no-transform" in response.headers["cache-control"]  # or proxies hold it back
     received = events(response)
     names = [name for name, _ in received]
     assert names[:3] == ["progress"] * 3
     assert names[-1] == "done"
     assert names.count("done") == 1
     done = received[-1][1]
+    assert received[0][1]["conversation_id"] == done["conversation_id"]
     assert done["answer"] == "Annual leave is 25 days [1]. Enjoy."
     assert "".join(d["text"] for n, d in received if n == "delta") == done["answer"]
 

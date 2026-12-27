@@ -74,7 +74,10 @@ async def ask_stream(
     try:
         async for event in answering.answer(prepared):
             if isinstance(event, Progress):
-                yield ServerSentEvent(event="progress", data={"stage": event.stage})
+                yield ServerSentEvent(
+                    event="progress",
+                    data={"stage": event.stage, "conversation_id": prepared.conversation_id},
+                )
             elif isinstance(event, Delta):
                 yield ServerSentEvent(event="delta", data={"text": event.text})
             else:

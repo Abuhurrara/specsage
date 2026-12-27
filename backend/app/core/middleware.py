@@ -40,7 +40,10 @@ class RequestContextMiddleware:
                 headers["X-Request-ID"] = request_id
                 headers["X-Content-Type-Options"] = "nosniff"
                 headers.setdefault("Referrer-Policy", "no-referrer")
-                if scope["path"].startswith("/api/"):
+                if headers.get("content-type", "").startswith("text/event-stream"):
+                    # Proxies that compress a stream hold it back until it ends.
+                    headers["Cache-Control"] = "no-store, no-transform"
+                elif scope["path"].startswith("/api/"):
                     headers.setdefault("Cache-Control", "no-store")
             await send(message)
 
