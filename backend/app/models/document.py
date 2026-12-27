@@ -43,6 +43,9 @@ class Document(IdMixin, CreatedAtMixin, Base):
     )
 
     workspace_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    uploaded_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
     name: Mapped[str] = mapped_column(String(255))
     file_type: Mapped[str] = mapped_column(String(10))
     size_bytes: Mapped[int]
