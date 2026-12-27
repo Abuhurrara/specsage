@@ -10,6 +10,7 @@ RUN uv sync --frozen --no-dev --no-cache
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
+COPY mcp_server ./mcp_server
 
 RUN useradd --system --uid 10001 app
 USER app
