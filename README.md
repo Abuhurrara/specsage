@@ -4,7 +4,7 @@ Ask questions about your company documents, in English or Arabic, and get
 answers with citations to the exact page.
 
 SpecSage is an independently built product and is under active development. The
-website and the API work today. Ready-made integrations are not built yet.
+website, the API and the integrations below work today.
 
 - **Ask and check.** Answers appear as they are written. Each citation opens the
   passage it came from, with its page number and a link to that page of the PDF.
@@ -14,6 +14,8 @@ website and the API work today. Ready-made integrations are not built yet.
   right-to-left layout for Arabic.
 - **See what is missing.** The dashboard shows questions, response time, ratings
   and the questions that found no answer.
+- **Use it from other tools.** A REST API, an n8n workflow with Telegram alerts, and
+  an MCP server for AI assistants, all read-only.
 
 ## Quick start
 
@@ -60,6 +62,16 @@ curl $API/ask -H "Authorization: Bearer specsage_..." \
   -d '{"question": "How many days of annual leave do I get?"}'
 ```
 
+[Using the API](docs/api.md) covers answers, search, errors and limits.
+
+## Integrations
+
+| Connect | How |
+| --- | --- |
+| Your own program | [REST API](docs/api.md) with an API key |
+| n8n and Telegram | [Workflow to import](integrations/n8n/README.md): returns cited answers, and alerts you when nothing is found |
+| AI assistants such as Claude | [MCP server](docs/ai-assistants.md) with search, ask and list tools |
+
 ## How it works
 
 See [How SpecSage works](docs/how-it-works.md) for the path from an uploaded file to
@@ -77,8 +89,8 @@ a cited answer.
   documents are missing.
 - Owners manage members, invitations and API keys. Members upload documents and
   delete their own.
-- API keys can read documents and ask questions. They cannot upload documents,
-  delete them or manage the workspace.
+- API keys can read documents, search and ask questions. They cannot upload
+  documents, delete them or manage the workspace. Integrations use the same keys.
 - Sign-ups, sign-in attempts, questions and uploads are limited. See `.env.example`.
 
 There is no email service. If someone forgets their password, an administrator

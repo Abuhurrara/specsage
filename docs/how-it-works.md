@@ -69,3 +69,4 @@ docker compose run --rm api python -m app.reindex
 | Question flow | `backend/app/services/answering.py` |
 | Access and limits | `backend/app/api/deps.py`, `backend/app/services/limits.py` |
 | Website | `frontend/src/` |
+| Tools for AI assistants | `backend/mcp_server/` |
