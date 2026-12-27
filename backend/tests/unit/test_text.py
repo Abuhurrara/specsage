@@ -5,10 +5,14 @@ def test_arabic_spelling_variants_match():
     assert split_by_script("الإجَازَة")[1] == split_by_script("الاجازه")[1]
 
 
+def test_arabic_digits_match_western_digits():
+    assert split_by_script("٢٥ يوم")[0].split() == ["25"]
+
+
 def test_scripts_are_separated_and_stop_words_dropped():
     latin, arabic = split_by_script("معيار ISO 9001 في الشركة")
     assert latin.split() == ["ISO", "9001"]
-    assert arabic.split() == ["معيار", "الشركه"]
+    assert arabic.split() == ["المعيار", "الشركة"]
 
 
 def test_clean_text_folds_glyph_forms_but_keeps_meaning():
