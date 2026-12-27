@@ -6,7 +6,8 @@ from collections.abc import AsyncIterator
 from http import HTTPStatus
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Request, Security
+from fastapi.security import HTTPBearer
 from fastapi_users import FastAPIUsers
 from fastapi_users.authentication import AuthenticationBackend, CookieTransport
 from sqlalchemy import select
@@ -150,7 +151,20 @@ async def get_owner(principal: Annotated[Principal, Depends(get_member)]) -> Pri
     return principal
 
 
-ReaderDep = Annotated[Principal, Depends(get_principal)]  # members and API keys
+# Describes API keys in the API documentation. get_principal does the checking.
+_api_key = HTTPBearer(
+    scheme_name="API key", description="Owners create keys under Settings.", auto_error=False
+)
+
+
+async def get_reader(
+    principal: Annotated[Principal, Depends(get_principal)],
+    _: Annotated[object, Security(_api_key)],
+) -> Principal:
+    return principal
+
+
+ReaderDep = Annotated[Principal, Depends(get_reader)]  # members and API keys
 MemberDep = Annotated[Principal, Depends(get_member)]  # signed-in members only
 OwnerDep = Annotated[Principal, Depends(get_owner)]
 

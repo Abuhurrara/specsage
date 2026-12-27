@@ -11,6 +11,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
 from app.core.logging import request_id_var
@@ -33,6 +34,18 @@ class AppError(Exception):
         self.message = message
         self.status = status
         self.retry_after = retry_after
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    request_id: str | None
+
+
+class ErrorOut(BaseModel):
+    """The shape of `error_body`, for the API description."""
+
+    error: ErrorDetail
 
 
 def error_body(code: str, message: str, **extra: Any) -> dict[str, Any]:
