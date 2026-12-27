@@ -14,4 +14,10 @@ os.environ.update(
     RERANKER="llm",
     MAX_UPLOAD_MB="1",
     MIN_SIMILARITY="0.2",
+    # High enough to stay out of the way. Tests about limits set their own.
+    QUESTIONS_PER_MINUTE="1000",
+    UPLOADS_PER_HOUR="1000",
+    DAILY_QUESTIONS="1000",
+    DAILY_UPLOADS="1000",
+    DAILY_QUESTIONS_TOTAL="1000",
 )

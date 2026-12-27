@@ -3,12 +3,13 @@ from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select, update
 
-from app.models import Document, DocumentChunk
+from app.core.config import get_settings
+from app.models import Document, DocumentChunk, Role, Workspace
 from app.providers.base import ProviderError, ProviderRateLimited, ProviderRejected
 from app.providers.fake import FakeProvider
+from app.services.access import Principal
 from app.services.documents import create_document, delete_document
 from app.services.ingestion import queue_reindex
-from app.services.workspaces import LOCAL_WORKSPACE_ID
 from tests.files import make_docx, make_pdf
 
 LONG_TEXT = "\n\n".join(
@@ -36,7 +37,10 @@ class FlakyEmbedder(FakeProvider):
 
 async def add(sessions, data, name="policy.txt"):
     async with sessions() as session:
-        return await create_document(session, LOCAL_WORKSPACE_ID, name, data)
+        workspace = Workspace(name="Main")
+        session.add(workspace)
+        await session.commit()
+        return await create_document(session, Principal(workspace.id), get_settings(), name, data)
 
 
 async def load(sessions, document_id):
@@ -135,7 +139,8 @@ async def test_document_deleted_during_processing(sessions, make_ingestion):
 
     async def delete():
         async with sessions() as session:
-            await delete_document(session, LOCAL_WORKSPACE_ID, document.id)
+            owner = Principal(document.workspace_id, role=Role.OWNER)
+            await delete_document(session, owner, document.id)
 
     assert await make_ingestion(FlakyEmbedder(before=delete)).process_next()
     assert await load(sessions, document.id) is None

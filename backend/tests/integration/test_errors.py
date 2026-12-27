@@ -72,7 +72,7 @@ async def test_unhandled_error_is_json_and_hides_details(client, logs):
     def broken():
         raise RuntimeError("secret detail")
 
-    client.app.dependency_overrides[deps.get_workspace_id] = broken
+    client.app.dependency_overrides[deps.get_principal] = broken
     response = await client.get("/api/v1/documents")
     assert response.status_code == 500
     assert response.json()["error"]["code"] == "internal_error"
@@ -110,7 +110,32 @@ async def test_logs_never_contain_questions_or_documents(client, add_document, l
     assert "zebra" not in logs.getvalue()
 
 
-def test_production_is_refused_until_sign_in_exists():
-    with pytest.raises(ValueError, match="authentication"):
-        Settings(environment="production")
-    assert get_settings().environment == "test"
+PRODUCTION = {
+    "environment": "production",
+    "frontend_origins": "https://app.example.com",
+    "database_url": "postgresql+psycopg://app:private@db/specsage",
+    "ai_provider": "gemini",
+    "embedding_provider": None,
+}
+
+
+def test_production_settings():
+    settings = Settings(**PRODUCTION)
+    assert settings.secure_cookies
+    assert settings.frontend_origins == ["https://app.example.com"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"frontend_origins": "http://app.example.com"},
+        {"frontend_origins": ""},
+        {"frontend_origins": "*"},
+        {"frontend_origins": "https://app.example.com/path"},
+        {"ai_provider": "fake"},
+        {"database_url": "postgresql+psycopg://specsage:specsage@db/specsage"},
+    ],
+)
+def test_unsafe_production_settings_are_refused(change):
+    with pytest.raises(ValueError, match=r"FRONTEND_ORIGINS|fake AI provider|database password"):
+        Settings(**{**PRODUCTION, **change})
