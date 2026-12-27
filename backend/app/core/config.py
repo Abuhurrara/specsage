@@ -1,10 +1,11 @@
 """Application settings, read from environment variables."""
 
 from functools import lru_cache
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # The vector column has a fixed size, so every embedding model must produce it.
 # pgvector can index up to 2,000 dimensions; both default models support 1,536.
@@ -19,6 +20,28 @@ class Settings(BaseSettings):
     environment: Literal["development", "test", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     database_url: str = "postgresql+psycopg://specsage:specsage@localhost:5433/specsage"
+
+    # Browser access. Comma-separated origins, such as https://app.example.com
+    frontend_origins: Annotated[list[str], NoDecode] = [
+        "http://localhost:3000",
+        "http://localhost:8000",
+    ]
+    # How many reverse proxies in front of the API add to X-Forwarded-For. With the wrong
+    # number, callers could choose their own address and avoid the limits below.
+    trusted_proxy_count: int = Field(0, ge=0, le=5)
+
+    # Accounts
+    signup_enabled: bool = True
+    session_days: int = Field(7, ge=1, le=90)
+    invitation_days: int = Field(7, ge=1, le=30)
+
+    # Limits. Daily limits reset at midnight UTC.
+    questions_per_minute: int = Field(10, ge=1)  # for each person or API key
+    uploads_per_hour: int = Field(30, ge=1)  # for each person
+    daily_questions: int = Field(100, ge=1)  # for each workspace
+    daily_uploads: int = Field(50, ge=1)  # for each workspace
+    daily_questions_total: int = Field(500, ge=1)  # for the whole installation
+    max_documents: int = Field(200, ge=1)  # stored in each workspace
 
     # AI providers. "fake" is a deterministic offline stand-in for tests.
     ai_provider: ProviderName = "gemini"
@@ -67,14 +90,43 @@ class Settings(BaseSettings):
     def blank_is_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
+    @field_validator("frontend_origins", mode="before")
+    @classmethod
+    def split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            value = [item.strip().rstrip("/") for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("frontend_origins")
+    @classmethod
+    def check_origins(cls, value: list[str]) -> list[str]:
+        for origin in value:
+            parts = urlsplit(origin)
+            if (
+                parts.scheme not in ("http", "https")
+                or f"{parts.scheme}://{parts.netloc}" != origin
+            ):
+                raise ValueError(f"FRONTEND_ORIGINS has an invalid origin: {origin}")
+        return value
+
     @model_validator(mode="after")
     def check_combinations(self) -> Self:
         if self.chunk_overlap_chars >= self.chunk_max_chars:
             raise ValueError("CHUNK_OVERLAP_CHARS must be smaller than CHUNK_MAX_CHARS")
         if self.environment == "production":
-            # Sign-in does not exist yet, so a public deployment would be open to anyone.
-            raise ValueError("ENVIRONMENT=production is not supported until authentication exists")
+            if not self.frontend_origins or any(
+                not origin.startswith("https://") for origin in self.frontend_origins
+            ):
+                raise ValueError("FRONTEND_ORIGINS must be set to https origins in production")
+            if "fake" in (self.ai_provider, self.active_embedding_provider):
+                raise ValueError("The fake AI provider cannot be used in production")
+            if "specsage:specsage@" in self.database_url:
+                raise ValueError("Set a private database password in production")
         return self
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.environment == "production"
 
     @property
     def max_upload_bytes(self) -> int:

@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20,<2",
     "fastapi>=0.168,<0.169",
+    "fastapi-users>=15,<16",
     "google-genai>=3.12,<4",
     "openai>=3.76,<4",
     "pdfminer-six>=20260107",
@@ -60,6 +61,11 @@ files = ["app"]
 [[tool.mypy.overrides]]
 module = ["pgvector.*", "docx.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# The login library describes users with plain attributes, which mapped columns do not match.
+module = ["app.services.accounts", "app.api.deps"]
+disable_error_code = ["type-var"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
