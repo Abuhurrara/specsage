@@ -7,8 +7,7 @@ import pytest
 from app.api import deps
 from app.core.config import Settings, get_settings
 from app.core.logging import JsonFormatter
-from app.providers.base import ProviderNotConfigured
-from app.services.answering import provider_app_error
+from app.providers import factory
 
 URL = "/api/v1/ask"
 
@@ -82,11 +81,11 @@ async def test_unhandled_error_is_json_and_hides_details(client, logs):
     assert "secret" not in logs.getvalue()
 
 
-async def test_missing_api_key_is_a_clear_error(client):
-    def missing():
-        raise provider_app_error(ProviderNotConfigured())
-
-    client.app.dependency_overrides[deps.generator] = missing
+async def test_missing_api_key_is_a_clear_error(client, monkeypatch):
+    without_key = get_settings().model_copy(update={"ai_provider": "gemini"})
+    monkeypatch.setattr(factory, "get_settings", lambda: without_key)
+    factory.get_embedder.cache_clear()
+    factory.get_generator.cache_clear()
     response = await client.post(URL, json={"question": "Hello there?"})
     assert (response.status_code, response.json()["error"]["code"]) == (503, "ai_not_configured")
 

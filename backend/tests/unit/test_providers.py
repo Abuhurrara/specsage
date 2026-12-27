@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import openai
@@ -29,6 +30,7 @@ class StubServer:
     def __init__(self):
         self.replies: list[tuple[int, dict, str]] = []
         self.requests: list[tuple[str, dict]] = []
+        self.delay = 0.0
         stub = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -38,6 +40,7 @@ class StubServer:
             def do_POST(self):
                 body = self.rfile.read(int(self.headers["content-length"]))
                 stub.requests.append((self.path, json.loads(body)))
+                time.sleep(stub.delay)
                 status, headers, text = stub.replies.pop(0)
                 payload = text.encode()
                 self.send_response(status)
@@ -256,6 +259,22 @@ async def test_timeout():
 
     with pytest.raises(ProviderTimeout):
         await make_resilience(attempts=1, timeout=0.01).call("x", hang)
+
+
+async def test_sdk_timeouts_are_translated(server, settings):
+    """The SDK's own time limit runs out before ours does."""
+    provider = GeminiProvider(settings, make_resilience(attempts=1))
+    options = types.HttpOptions(
+        base_url=server.url, timeout=100, retry_options=types.HttpRetryOptions(attempts=1)
+    )
+    provider._client = genai.Client(api_key="test-key", http_options=options)
+    server.delay = 0.4
+    server.reply({"embeddings": [{"values": [1.0]}]})
+    server.stream(text_event("late"), finished())
+    with pytest.raises(ProviderTimeout):
+        await provider.embed_question("q")
+    with pytest.raises(ProviderTimeout):
+        await collect(provider)
 
 
 async def test_pacing_spreads_calls(delays, monkeypatch):

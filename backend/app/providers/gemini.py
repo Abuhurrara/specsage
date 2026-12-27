@@ -5,7 +5,6 @@ import re
 from collections.abc import AsyncIterator
 from typing import Any
 
-import httpx
 from google import genai
 from google.genai import errors, types
 
@@ -139,7 +138,8 @@ def _translate(exc: Exception) -> Exception:
         status = exc.code
     if isinstance(status, int):
         return error_for_status(status, _retry_after(exc), str(exc))
-    if isinstance(exc, httpx.TimeoutException) or "Timeout" in type(exc).__name__:
+    # Matched by name, because the SDK does not promise which HTTP library it uses.
+    if any("Timeout" in cls.__name__ for cls in type(exc).__mro__):
         return ProviderTimeout()
     return ProviderError(type(exc).__name__)
 
