@@ -48,6 +48,11 @@ curl $API/ask -H "Authorization: Bearer specsage_..." \
 > On Gemini's free tier, Google may use submitted content to improve its
 > products. Do not upload confidential documents with a free key.
 
+## How it works
+
+See [How SpecSage works](docs/how-it-works.md) for the path from an uploaded file to
+a cited answer.
+
 ## Security
 
 - Passwords are hashed with Argon2. Session tokens, invitations and API keys are
