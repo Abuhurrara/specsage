@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 
 from app.core.config import get_settings
+from app.models import Feedback
 from app.rag.text import clean_text
 
 
@@ -52,7 +53,12 @@ class MessageOut(BaseModel):
     content: str
     status: Literal["answered", "not_found", "error"] | None
     citations: list[CitationOut]
+    feedback: Feedback | None
     created_at: datetime
+
+
+class FeedbackUpdate(BaseModel):
+    feedback: Feedback | None  # null removes it
 
 
 class ConversationOut(BaseModel):

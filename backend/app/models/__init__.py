@@ -1,5 +1,11 @@
 from app.models.base import Base
-from app.models.conversation import AnswerStatus, Conversation, Message, MessageCitation
+from app.models.conversation import (
+    AnswerStatus,
+    Conversation,
+    Feedback,
+    Message,
+    MessageCitation,
+)
 from app.models.document import Document, DocumentChunk, DocumentFile, DocumentStatus
 from app.models.limits import UsageCounter
 from app.models.user import User, UserSession
@@ -14,6 +20,7 @@ __all__ = [
     "DocumentChunk",
     "DocumentFile",
     "DocumentStatus",
+    "Feedback",
     "Invitation",
     "Membership",
     "Message",

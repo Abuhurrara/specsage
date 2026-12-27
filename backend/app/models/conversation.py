@@ -22,6 +22,11 @@ class AnswerStatus(StrEnum):
     ERROR = "error"
 
 
+class Feedback(StrEnum):
+    HELPFUL = "helpful"
+    UNHELPFUL = "unhelpful"
+
+
 class Conversation(IdMixin, CreatedAtMixin, Base):
     __tablename__ = "conversations"
     __table_args__ = (UniqueConstraint("id", "workspace_id"),)
@@ -49,6 +54,7 @@ class Message(IdMixin, CreatedAtMixin, Base):
         ),
         CheckConstraint("role IN ('user', 'assistant')", name="role"),
         CheckConstraint("status IN ('answered', 'not_found', 'error')", name="status"),
+        CheckConstraint("feedback IN ('helpful', 'unhelpful')", name="feedback"),
         Index("ix_messages_conversation_id_sequence", "conversation_id", "sequence"),
         Index("ix_messages_workspace_id_created_at", "workspace_id", "created_at"),
     )
@@ -61,6 +67,7 @@ class Message(IdMixin, CreatedAtMixin, Base):
     # Set on assistant messages only.
     status: Mapped[str | None] = mapped_column(String(20))
     duration_ms: Mapped[int | None]
+    feedback: Mapped[str | None] = mapped_column(String(10))
 
     citations: Mapped[list["MessageCitation"]] = relationship(
         order_by="MessageCitation.number", lazy="raise"

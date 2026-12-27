@@ -18,6 +18,7 @@ class DocumentOut(BaseModel):
     error_message: str | None
     created_at: datetime
     processed_at: datetime | None
+    can_delete: bool = False  # for the caller
 
 
 class DocumentList(BaseModel):

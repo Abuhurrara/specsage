@@ -38,7 +38,7 @@ router = APIRouter(prefix="/workspace", tags=["workspace"])
 
 
 @me.get("/me")
-async def get_me(caller: SignedInDep, session: SessionDep) -> MeOut:
+async def get_me(caller: SignedInDep, session: SessionDep, settings: SettingsDep) -> MeOut:
     """The signed-in person, their workspaces, and the CSRF token for this session."""
     memberships = await workspaces.list_memberships(session, caller.user.id)
     chosen = await session.scalar(
@@ -54,6 +54,7 @@ async def get_me(caller: SignedInDep, session: SessionDep) -> MeOut:
             WorkspaceOut(id=workspace.id, name=workspace.name, role=role)
             for workspace, role in memberships
         ],
+        max_upload_mb=settings.max_upload_mb,
     )
 
 

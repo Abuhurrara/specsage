@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
-from app.api.deps import AnsweringDep, RateLimiterDep, ReaderDep, SessionDep, SettingsDep
+from app.api.deps import AnsweringDep, MemberDep, RateLimiterDep, ReaderDep, SessionDep, SettingsDep
 from app.core.errors import AppError, error_body
 from app.models import Message
 from app.schemas.chat import (
@@ -15,6 +15,7 @@ from app.schemas.chat import (
     CitationOut,
     ConversationDetail,
     ConversationOut,
+    FeedbackUpdate,
     MessageOut,
 )
 from app.services import conversations
@@ -112,3 +113,11 @@ async def delete_conversation(
     conversation_id: uuid.UUID, session: SessionDep, caller: ReaderDep
 ) -> None:
     await conversations.delete_conversation(session, caller, conversation_id)
+
+
+@router.put("/messages/{message_id}/feedback", status_code=HTTPStatus.NO_CONTENT)
+async def set_feedback(
+    message_id: uuid.UUID, body: FeedbackUpdate, session: SessionDep, member: MemberDep
+) -> None:
+    """Say whether an answer was helpful."""
+    await conversations.set_feedback(session, member, message_id, body.feedback)

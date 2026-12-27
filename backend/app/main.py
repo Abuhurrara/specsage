@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import auth, chat, documents, health, workspaces
+from app.api import auth, chat, documents, health, usage, workspaces
 from app.core.config import get_settings
 from app.core.db import get_engine
 from app.core.errors import register_error_handlers
@@ -55,5 +55,6 @@ def create_app() -> FastAPI:
     api.include_router(workspaces.router)
     api.include_router(documents.router)
     api.include_router(chat.router)
+    api.include_router(usage.router)
     app.include_router(api)
     return app

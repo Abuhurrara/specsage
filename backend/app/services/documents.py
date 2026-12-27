@@ -150,10 +150,17 @@ async def get_passage(
     return document, chunk
 
 
+def can_delete(caller: Principal, document: Document) -> bool:
+    """Owners can delete any document. Members can delete the ones they uploaded."""
+    return caller.user_id is not None and (
+        caller.is_owner or document.uploaded_by == caller.user_id
+    )
+
+
 async def delete_document(session: AsyncSession, member: Principal, document_id: uuid.UUID) -> None:
     """Delete the file, its chunks and its vectors. The database cascades from the document."""
     document = await get_document(session, member.workspace_id, document_id)
-    if not member.is_owner and document.uploaded_by != member.user_id:
+    if not can_delete(member, document):
         raise AppError(
             "not_allowed",
             "Only an owner or the person who uploaded a document can delete it.",

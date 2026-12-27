@@ -7,8 +7,10 @@ from fastapi import APIRouter, File, Query, Response, UploadFile
 
 from app.api.deps import MemberDep, RateLimiterDep, ReaderDep, SessionDep, SettingsDep
 from app.core.errors import AppError
+from app.models import Document
 from app.schemas.documents import DocumentList, DocumentOut, PassageOut
 from app.services import documents
+from app.services.access import Principal
 from app.services.limits import HOUR
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -18,6 +20,12 @@ _MEDIA_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     "txt": "text/plain; charset=utf-8",
 }
+
+
+def _document_out(document: Document, caller: Principal) -> DocumentOut:
+    result = DocumentOut.model_validate(document)
+    result.can_delete = documents.can_delete(caller, document)
+    return result
 
 
 @router.post("", status_code=HTTPStatus.ACCEPTED)
@@ -38,7 +46,7 @@ async def upload_document(
             413,
         )
     document = await documents.create_document(session, member, settings, file.filename, data)
-    return DocumentOut.model_validate(document)
+    return _document_out(document, member)
 
 
 @router.get("")
@@ -49,16 +57,15 @@ async def list_documents(
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> DocumentList:
     items, total = await documents.list_documents(session, reader.workspace_id, limit, offset)
-    return DocumentList(items=[DocumentOut.model_validate(item) for item in items], total=total)
+    return DocumentList(items=[_document_out(item, reader) for item in items], total=total)
 
 
 @router.get("/{document_id}")
 async def get_document(
     document_id: uuid.UUID, session: SessionDep, reader: ReaderDep
 ) -> DocumentOut:
-    return DocumentOut.model_validate(
-        await documents.get_document(session, reader.workspace_id, document_id)
-    )
+    document = await documents.get_document(session, reader.workspace_id, document_id)
+    return _document_out(document, reader)
 
 
 @router.get("/{document_id}/file")

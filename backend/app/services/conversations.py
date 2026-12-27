@@ -4,12 +4,12 @@ import uuid
 from collections.abc import Sequence
 from http import HTTPStatus
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.errors import AppError
-from app.models import Conversation, Message
+from app.models import AnswerStatus, Conversation, Feedback, Message
 from app.services.access import Principal
 
 
@@ -58,4 +58,25 @@ async def delete_conversation(
     session: AsyncSession, caller: Principal, conversation_id: uuid.UUID
 ) -> None:
     await session.delete(await get_conversation(session, caller, conversation_id))
+    await session.commit()
+
+
+async def set_feedback(
+    session: AsyncSession, caller: Principal, message_id: uuid.UUID, feedback: Feedback | None
+) -> None:
+    """Rate an answer in one of the caller's own chats."""
+    own_chats = select(Conversation.id).where(caller.owns_conversation())
+    found = await session.scalar(
+        update(Message)
+        .where(
+            Message.id == message_id,
+            Message.workspace_id == caller.workspace_id,
+            Message.conversation_id.in_(own_chats),
+            Message.status.in_([AnswerStatus.ANSWERED, AnswerStatus.NOT_FOUND]),
+        )
+        .values(feedback=feedback)
+        .returning(Message.id)
+    )
+    if found is None:
+        raise AppError("message_not_found", "The message does not exist.", HTTPStatus.NOT_FOUND)
     await session.commit()

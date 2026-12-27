@@ -57,6 +57,7 @@ class MeOut(BaseModel):
     csrf_token: str
     active_workspace_id: uuid.UUID | None
     workspaces: list[WorkspaceOut]
+    max_upload_mb: int
 
 
 class WorkspaceChoice(BaseModel):
