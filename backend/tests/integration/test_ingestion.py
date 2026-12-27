@@ -139,7 +139,7 @@ async def test_document_deleted_during_processing(sessions, make_ingestion):
 
     async def delete():
         async with sessions() as session:
-            owner = Principal(document.workspace_id, role=Role.OWNER)
+            owner = Principal(document.workspace_id, user_id=uuid.uuid4(), role=Role.OWNER)
             await delete_document(session, owner, document.id)
 
     assert await make_ingestion(FlakyEmbedder(before=delete)).process_next()

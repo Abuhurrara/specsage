@@ -63,6 +63,7 @@ BODIES = {
     "/api/v1/invitations/accept": {"token": "x"},
     "/api/v1/workspace": {"name": "Taken over"},
     "/api/v1/workspace/members/{user_id}": {"role": "member"},
+    "/api/v1/messages/{message_id}/feedback": {"feedback": "unhelpful"},
     "/api/v1/workspace/invitations": {"role": "member"},
     "/api/v1/workspace/api-keys": {"name": "x"},
 }
@@ -104,6 +105,7 @@ async def victim(client, add_document):
         "document_id": document.id,
         "passage_id": answer["citations"][0]["chunk_id"],
         "conversation_id": answer["conversation_id"],
+        "message_id": answer["message_id"],
         "user_id": client.user_id,
         "invitation_id": invitation["id"],
         "key_id": (await make_api_key(client))["id"],
@@ -126,7 +128,10 @@ async def snapshot(sessions, workspace_id):
         revoked = await session.scalars(
             select(ApiKey.revoked_at).where(ApiKey.workspace_id == workspace_id)
         )
-        return counts, name, roles.all(), revoked.all()
+        feedback = await session.scalars(
+            select(Message.feedback).where(Message.workspace_id == workspace_id)
+        )
+        return counts, feedback.all(), name, roles.all(), revoked.all()
 
 
 # Every route
@@ -222,7 +227,7 @@ async def test_lists_never_show_another_workspace(victim, outsider, client):
         seen_by_owner += (await client.get(path)).text.lower()
     # The same check finds these values for the owner, so it is able to detect a leak.
     missing = {value for value in hidden if value not in seen_by_owner}
-    assert missing == {str(victim["passage_id"])}
+    assert missing == {str(victim["passage_id"]), victim["message_id"]}
 
 
 @pytest.mark.parametrize("path", ["/api/v1/ask", "/api/v1/ask/stream"])
