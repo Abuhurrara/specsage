@@ -68,3 +68,4 @@ docker compose run --rm api python -m app.reindex
 | Citation checks | `backend/app/rag/citations.py` |
 | Question flow | `backend/app/services/answering.py` |
 | Access and limits | `backend/app/api/deps.py`, `backend/app/services/limits.py` |
+| Website | `frontend/src/` |
