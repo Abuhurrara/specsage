@@ -3,14 +3,22 @@
 import asyncio
 import logging
 import signal
+import time
 
 from app.core.config import get_settings
 from app.core.db import get_engine, get_sessionmaker
 from app.core.logging import configure_logging
 from app.providers.factory import get_embedder, is_configured
 from app.services.ingestion import Ingestion
+from app.services.limits import HOUR, delete_expired
 
 logger = logging.getLogger("app.worker")
+
+
+async def clean_up() -> None:
+    """Remove old counters, sessions and invitations. They already stopped working by then."""
+    async with get_sessionmaker()() as session, session.begin():
+        await delete_expired(session)
 
 
 async def run() -> None:
@@ -29,8 +37,12 @@ async def run() -> None:
 
     ingestion = Ingestion(get_sessionmaker(), get_embedder(), settings)
     logger.info("worker_started")
+    next_clean_up = 0.0
     while not stop.is_set():
         try:
+            if time.monotonic() >= next_clean_up:
+                await clean_up()
+                next_clean_up = time.monotonic() + HOUR
             worked = await ingestion.process_next()
         except Exception:  # for example, the database is restarting
             logger.exception("worker_error")
