@@ -44,5 +44,5 @@ def configure_logging(level: str) -> None:
     # These libraries log URLs or request details at INFO.
     for name in ("httpx", "httpcore", "google_genai", "openai", "uvicorn.access"):
         logging.getLogger(name).setLevel(logging.WARNING)
-    # pypdf warns about malformed files and can quote their content.
-    logging.getLogger("pypdf").setLevel(logging.ERROR)
+    # pdfminer warns about malformed files and can quote their content.
+    logging.getLogger("pdfminer").setLevel(logging.ERROR)
