@@ -41,6 +41,7 @@ READ_ONLY = {  # everything an API key may do
     ("GET", "/api/v1/documents/{document_id}/passages/{passage_id}"),
     ("POST", "/api/v1/ask"),
     ("POST", "/api/v1/ask/stream"),
+    ("POST", "/api/v1/search"),
     ("GET", "/api/v1/conversations"),
     ("GET", "/api/v1/conversations/{conversation_id}"),
     ("DELETE", "/api/v1/conversations/{conversation_id}"),
@@ -58,6 +59,7 @@ OWNER_ONLY = {
 BODIES = {
     "/api/v1/ask": {"question": QUESTION},
     "/api/v1/ask/stream": {"question": QUESTION},
+    "/api/v1/search": {"query": QUESTION},
     "/api/v1/auth/password": {"current_password": "x", "new_password": "y"},
     "/api/v1/me/workspace": {"workspace_id": ANY_ID},
     "/api/v1/invitations/accept": {"token": "x"},
@@ -180,6 +182,14 @@ async def test_api_keys_are_read_only(client, new_client):
         if (await call(integration, *route)).status_code not in (401, 403)
     }
     assert allowed == READ_ONLY
+
+
+def test_api_description_shows_where_keys_work():
+    paths = create_app().openapi()["paths"]
+    described = {
+        (m, p) for m, p in ROUTES if {"API key": []} in paths[p][m.lower()].get("security", [])
+    }
+    assert described == READ_ONLY
 
 
 async def test_members_cannot_use_owner_routes(client, sign_in, workspace_id, sessions):
