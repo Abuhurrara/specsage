@@ -2,11 +2,12 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.config import get_settings
 from app.models import Feedback
 from app.rag.text import clean_text
+from app.schemas.documents import PassageOut
 
 
 def _check_question(value: str) -> str:
@@ -19,9 +20,28 @@ def _check_question(value: str) -> str:
     return value
 
 
+Question = Annotated[str, StringConstraints(strict=True), AfterValidator(_check_question)]
+
+
 class AskRequest(BaseModel):
-    question: Annotated[str, StringConstraints(strict=True), AfterValidator(_check_question)]
+    model_config = ConfigDict(
+        json_schema_extra={"examples": [{"question": "How many days of annual leave do I get?"}]}
+    )
+
+    question: Question
+    # Send the conversation_id of an earlier answer to ask a follow-up question.
     conversation_id: uuid.UUID | None = None
+
+
+class SearchRequest(BaseModel):
+    model_config = ConfigDict(json_schema_extra={"examples": [{"query": "annual leave"}]})
+
+    query: Question
+    limit: int = Field(default=5, ge=1, le=10)
+
+
+class SearchOut(BaseModel):
+    results: list[PassageOut]  # best first
 
 
 class CitationOut(BaseModel):

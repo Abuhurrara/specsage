@@ -1,13 +1,13 @@
 import uuid
 from collections.abc import AsyncIterator
 from http import HTTPStatus
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from app.api.deps import AnsweringDep, MemberDep, RateLimiterDep, ReaderDep, SessionDep, SettingsDep
-from app.core.errors import AppError, error_body
+from app.core.errors import AppError, ErrorOut, error_body
 from app.models import Message
 from app.schemas.chat import (
     AnswerOut,
@@ -17,12 +17,25 @@ from app.schemas.chat import (
     ConversationOut,
     FeedbackUpdate,
     MessageOut,
+    SearchOut,
+    SearchRequest,
 )
+from app.schemas.documents import PassageOut
 from app.services import conversations
 from app.services.answering import Delta, Done, PreparedQuestion, Progress
 from app.services.limits import MINUTE
 
 router = APIRouter(tags=["chat"])
+
+_ERRORS: dict[int | str, dict[str, Any]] = {
+    401: {"model": ErrorOut, "description": "The API key is missing, wrong or revoked."},
+    409: {"model": ErrorOut, "description": "There are no documents that are ready to use."},
+    429: {
+        "model": ErrorOut,
+        "description": "A question limit was reached. Retry-After says how many seconds to wait.",
+    },
+    503: {"model": ErrorOut, "description": "The AI service is busy or not configured."},
+}
 
 
 async def prepare_question(
@@ -51,9 +64,42 @@ def _answer_out(message: Message) -> AnswerOut:
     )
 
 
-@router.post("/ask")
+@router.post("/search", responses=_ERRORS)
+async def search(
+    body: SearchRequest,
+    caller: ReaderDep,
+    limiter: RateLimiterDep,
+    settings: SettingsDep,
+    answering: AnsweringDep,
+) -> SearchOut:
+    """Find the passages closest to a query, without writing an answer.
+
+    A search counts toward the same limits as a question.
+    """
+    await limiter.check((f"ask:{caller.actor}", settings.questions_per_minute, MINUTE))
+    passages = await answering.search(caller, body.query, body.limit)
+    return SearchOut(
+        results=[
+            PassageOut(
+                id=passage.chunk_id,
+                document_id=passage.document_id,
+                document_name=passage.document_name,
+                page=passage.page,
+                section=passage.section,
+                content=passage.content,
+            )
+            for passage in passages
+        ]
+    )
+
+
+@router.post("/ask", responses=_ERRORS)
 async def ask(prepared: PreparedDep, answering: AnsweringDep) -> AnswerOut:
-    """Answer a question and return the whole result at once."""
+    """Answer a question and return the whole result at once.
+
+    `status` is `not_found` when the documents do not hold the answer. Each `[1]` in the
+    answer refers to the citation with that number.
+    """
     message: Message | None = None
     async for event in answering.answer(prepared):
         if isinstance(event, Done):
@@ -63,7 +109,7 @@ async def ask(prepared: PreparedDep, answering: AnsweringDep) -> AnswerOut:
     return _answer_out(message)
 
 
-@router.post("/ask/stream", response_class=EventSourceResponse)
+@router.post("/ask/stream", response_class=EventSourceResponse, responses=_ERRORS)
 async def ask_stream(
     prepared: PreparedDep, answering: AnsweringDep
 ) -> AsyncIterator[ServerSentEvent]:

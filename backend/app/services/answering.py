@@ -36,7 +36,7 @@ from app.rag.prompts import (
     passages_prompt,
     rewrite_prompt,
 )
-from app.rag.rerank import select_passages
+from app.rag.rerank import is_plausible, select_passages
 from app.rag.retrieval import Passage, retrieve
 from app.rag.text import is_arabic
 from app.services.access import Principal
@@ -131,6 +131,29 @@ class Answering:
             )
         return PreparedQuestion(workspace_id, conversation_id, question, history)
 
+    async def search(self, caller: Principal, query: str, limit: int) -> list[Passage]:
+        """Find passages without writing an answer. Counts as a question, as it uses the AI too."""
+        async with self._sessions() as session, session.begin():
+            await self._check_documents(session, caller.workspace_id)
+            await self._use_allowance(session, caller.workspace_id)
+        try:
+            candidates = await self._retrieve(caller.workspace_id, query)
+        except ProviderError as exc:
+            raise provider_app_error(exc) from exc
+        return [p for p in candidates if is_plausible(p, self._settings)][:limit]
+
+    async def _retrieve(self, workspace_id: uuid.UUID, question: str) -> list[Passage]:
+        vector = await self._embedder.embed_question(question)
+        async with self._sessions() as session:
+            return await retrieve(
+                session,
+                workspace_id=workspace_id,
+                question=question,
+                question_vector=vector,
+                embedding_model=self._embedder.model_id,
+                limit=self._settings.retrieval_candidates,
+            )
+
     async def _use_allowance(self, session: AsyncSession, workspace_id: uuid.UUID) -> None:
         # The total protects the AI quota, which every workspace shares.
         await use_daily_allowance(
@@ -220,16 +243,7 @@ class Answering:
     async def _answer(self, prepared: PreparedQuestion, started: float) -> AsyncIterator[Event]:
         yield Progress("searching")
         question = await self._standalone_question(prepared)
-        vector = await self._embedder.embed_question(question)
-        async with self._sessions() as session:
-            candidates = await retrieve(
-                session,
-                workspace_id=prepared.workspace_id,
-                question=question,
-                question_vector=vector,
-                embedding_model=self._embedder.model_id,
-                limit=self._settings.retrieval_candidates,
-            )
+        candidates = await self._retrieve(prepared.workspace_id, question)
 
         yield Progress("reading")
         passages = await select_passages(question, candidates, self._generator, self._settings)

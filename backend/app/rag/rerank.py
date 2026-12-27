@@ -10,11 +10,16 @@ from app.rag.retrieval import Passage
 logger = logging.getLogger(__name__)
 
 
+def is_plausible(passage: Passage, settings: Settings) -> bool:
+    """A vector search always finds a nearest passage, however unrelated it is."""
+    return passage.keyword_match or passage.similarity >= settings.min_similarity
+
+
 async def select_passages(
     question: str, candidates: list[Passage], generator: Generator, settings: Settings
 ) -> list[Passage]:
     """Return the passages worth answering from, best first. Empty means weak evidence."""
-    if not any(p.keyword_match or p.similarity >= settings.min_similarity for p in candidates):
+    if not any(is_plausible(p, settings) for p in candidates):
         return []
     if settings.reranker == "llm":
         try:
