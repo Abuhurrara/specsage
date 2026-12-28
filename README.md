@@ -1,5 +1,7 @@
 # SpecSage
 
+[![CI](https://github.com/Abuhurrara/specsage/actions/workflows/ci.yml/badge.svg)](https://github.com/Abuhurrara/specsage/actions/workflows/ci.yml)
+
 Ask questions about your company documents, in English or Arabic, and get
 answers with citations to the exact page.
 
@@ -100,7 +102,15 @@ sets a new one, which also signs that person out everywhere:
 docker compose run --rm api python -m app.admin reset-password sara@example.com
 ```
 
+## Answer quality
+
+A set of 44 questions in English and Arabic checks whether SpecSage finds the right page,
+answers and cites correctly, and says "not found" when it should. See
+[Answer quality](docs/evals.md) for the results and how to run it yourself.
+
 ## Development
+
+GitHub runs all checks below on every push. None of them needs an API key.
 
 Backend:
 

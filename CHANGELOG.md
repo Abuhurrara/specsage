@@ -38,8 +38,16 @@ Nothing has been released yet. This lists what works on the development branch.
 - An MCP server that lets AI assistants ask, search and list documents, but not change
   them.
 
+### Quality checks
+
+- An evaluation with 44 questions in English and Arabic, scored by fixed rules. It
+  continues where it stopped when a free tier's limit is reached.
+- GitHub checks style, types, database migrations, all tests and the Docker images on
+  every push.
+- A heading without text of its own is no longer stored as a separate passage.
+
 ### Not verified yet
 
-- Answer quality with a real AI model. Tests use an offline stand-in.
+- Answer quality with a real AI model. The evaluation is ready but has not been run.
 - Alerts through the real Telegram service. Tests used a local stand-in.
 - The MCP server inside a specific assistant. It was tested with a standard MCP client.
