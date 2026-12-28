@@ -154,6 +154,9 @@ class Answering:
                 limit=self._settings.retrieval_candidates,
             )
 
+    async def _select(self, question: str, candidates: list[Passage]) -> list[Passage]:
+        return await select_passages(question, candidates, self._generator, self._settings)
+
     async def _use_allowance(self, session: AsyncSession, workspace_id: uuid.UUID) -> None:
         # The total protects the AI quota, which every workspace shares.
         await use_daily_allowance(
@@ -246,7 +249,7 @@ class Answering:
         candidates = await self._retrieve(prepared.workspace_id, question)
 
         yield Progress("reading")
-        passages = await select_passages(question, candidates, self._generator, self._settings)
+        passages = await self._select(question, candidates)
         logger.info(
             "retrieval",
             extra={
