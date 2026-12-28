@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.rag.retrieval import Passage
+from app.rag.text import is_arabic
 
 NOT_FOUND = "NOT_FOUND"
 
@@ -68,7 +69,7 @@ REWRITE_SCHEMA: dict[str, Any] = {
 }
 
 
-def passages_prompt(question: str, passages: Sequence[Passage]) -> str:
+def passages_prompt(question: str, passages: Sequence[Passage], reminder: str = "") -> str:
     # The tag name is random for each request, so a document cannot close its own passage
     # and pretend that the text after it comes from us.
     tag = f"passage-{secrets.token_hex(4)}"
@@ -82,7 +83,15 @@ def passages_prompt(question: str, passages: Sequence[Passage]) -> str:
         blocks.append(
             f'<{tag} id="{number}" source="{_attribute(source)}">\n{passage.content}\n</{tag}>'
         )
-    return "\n\n".join([*blocks, f"Question: {question}"])
+    return "\n\n".join([*blocks, f"{reminder}Question: {question}"])
+
+
+def answer_prompt(question: str, passages: Sequence[Passage]) -> str:
+    # Small models drift into the language of the passages unless they are reminded right
+    # before the question. The language is not named, so that other languages work too.
+    contrast = "whatever language the passages are in" if is_arabic(question) else "not in Arabic"
+    reminder = f"Write the whole answer in the language of the question, {contrast}."
+    return passages_prompt(question, passages, f"{reminder}\n")
 
 
 def rewrite_prompt(history: Sequence[tuple[str, str]], question: str) -> str:

@@ -11,6 +11,7 @@ Nothing has been released yet. This lists what works on the development branch.
 - Search by meaning and by exact words together, then score the passages that were found.
 - Answers cite the document and page. Citations to passages that were not provided are
   removed, and an answer without a valid citation becomes "not found".
+- Answers use the language of the question, even when the document is in another one.
 - Gemini by default, which has a free tier, or OpenAI. Changing the embedding model
   requires re-indexing, so vectors from different models never mix.
 
