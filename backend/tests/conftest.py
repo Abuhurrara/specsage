@@ -1,5 +1,7 @@
 import os
 
+from app.core.config import Settings
+
 TEST_DATABASE_URL = os.environ.get(
     "TEST_DATABASE_URL", "postgresql+psycopg://specsage:specsage@localhost:5433/specsage_test"
 )
@@ -21,3 +23,5 @@ os.environ.update(
     DAILY_UPLOADS="1000",
     DAILY_QUESTIONS_TOTAL="1000",
 )
+# A developer's own .env must not change the results.
+Settings.model_config["env_file"] = None
