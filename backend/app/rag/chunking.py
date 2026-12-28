@@ -55,13 +55,13 @@ def chunk_blocks(blocks: list[Block], *, max_chars: int, overlap_chars: int) -> 
     current: list[_Sentence] = []
     fresh = False  # whether `current` holds anything beyond overlap
 
-    def emit() -> None:
-        if fresh:
+    def emit(next_section: str | None = None) -> None:
+        if fresh and not _is_only_heading(current, next_section):
             chunks.append(Chunk(_join(current), current[0].page, current[0].section))
 
     for sentence in _split_long(_sentences(blocks), max_chars):
         if current and (sentence.page, sentence.section) != (current[0].page, current[0].section):
-            emit()
+            emit(sentence.section)
             current, fresh = [], False
         elif current and _length([*current, sentence]) > max_chars:
             emit()
@@ -137,6 +137,12 @@ def _split_long(sentences: list[_Sentence], max_chars: int) -> Iterator[_Sentenc
             text, first = text[cut:].strip(), False
         if text:
             yield _Sentence(text, sentence.page, sentence.section, first)
+
+
+def _is_only_heading(sentences: list[_Sentence], next_section: str | None) -> bool:
+    """A heading right before its first subheading. The section path of that passage has it too."""
+    section = sentences[0].section or ""
+    return (next_section or "").startswith(f"{section} › ") and section.endswith(_join(sentences))
 
 
 def _join(sentences: list[_Sentence]) -> str:

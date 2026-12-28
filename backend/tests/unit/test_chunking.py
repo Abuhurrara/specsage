@@ -50,8 +50,22 @@ def test_section_path():
             Block("Text about headers."),
         ]
     )
-    assert [c.section for c in chunks] == ["4. Claims", "4. Claims › 4.1. Names", "5. Header"]
-    assert "Text about names." in chunks[1].content
+    assert [(c.section, c.content) for c in chunks] == [
+        # "4. Claims" alone would be a passage without information.
+        ("4. Claims › 4.1. Names", "4.1. Names\nText about names."),
+        ("5. Header", "5. Header\nText about headers."),
+    ]
+
+
+def test_heading_without_a_subheading_is_kept():
+    chunks = chunk(
+        [
+            Block("4. Claims", heading_level=1),
+            Block("5. Header", heading_level=1),
+            Block("6. End", heading_level=1),
+        ]
+    )
+    assert [c.content for c in chunks] == ["4. Claims", "5. Header", "6. End"]
 
 
 def test_section_number_is_not_filed_under_the_wrong_parent():
