@@ -136,6 +136,8 @@ npx playwright install chromium
 npm run e2e
 ```
 
+See the [changelog](CHANGELOG.md) for what works so far.
+
 ## Known limitations
 
 - Email addresses are not verified, and there is no two-factor sign-in.
