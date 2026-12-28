@@ -33,7 +33,7 @@ from app.rag.prompts import (
     ANSWER_INSTRUCTIONS,
     REWRITE_INSTRUCTIONS,
     REWRITE_SCHEMA,
-    passages_prompt,
+    answer_prompt,
     rewrite_prompt,
 )
 from app.rag.rerank import is_plausible, select_passages
@@ -262,7 +262,7 @@ class Answering:
         if passages:
             yield Progress("answering")
             pieces = self._generator.stream_text(
-                instructions=ANSWER_INSTRUCTIONS, prompt=passages_prompt(question, passages)
+                instructions=ANSWER_INSTRUCTIONS, prompt=answer_prompt(question, passages)
             )
             received = False
             async for piece in pieces:
