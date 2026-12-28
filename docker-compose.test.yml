@@ -1,0 +1,15 @@
+# For browser tests: offline stand-in for the AI, and limits that many tests can share.
+# docker compose -p specsage-test -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+x-test: &test
+  AI_PROVIDER: fake
+  EMBEDDING_PROVIDER: fake
+  MIN_SIMILARITY: "0.2"
+  SIGNUPS_PER_HOUR: "1000"
+  QUESTIONS_PER_MINUTE: "100"
+  DAILY_QUESTIONS_TOTAL: "100000"
+
+services:
+  api:
+    environment: *test
+  worker:
+    environment: *test

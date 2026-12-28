@@ -1,156 +1,162 @@
 # SpecSage
 
-**A hands-on RAG project:** ask questions about authentication specs (JWT) and get answers grounded in a real document — with citations.
+[![CI](https://github.com/Abuhurrara/specsage/actions/workflows/ci.yml/badge.svg)](https://github.com/Abuhurrara/specsage/actions/workflows/ci.yml)
 
-Built as a 7-day learning path from embeddings → vector DB → chunking → retrieval → generation → citations → a Flask API.
+Ask questions about your company documents, in English or Arabic, and get
+answers with citations to the exact page.
 
----
+SpecSage is an independently built product and is under active development. The
+website, the API and the integrations below work today.
 
-## What is SpecSage?
+- **Ask and check.** Answers appear as they are written. Each citation opens the
+  passage it came from, with its page number and a link to that page of the PDF.
+- **Say so when it is not there.** If the documents do not hold the answer,
+  SpecSage says it was not found.
+- **English and Arabic.** Questions, documents and the whole website, with a
+  right-to-left layout for Arabic.
+- **See what is missing.** The dashboard shows questions, response time, ratings
+  and the questions that found no answer.
+- **Use it from other tools.** A REST API, an n8n workflow with Telegram alerts, and
+  an MCP server for AI assistants, all read-only.
 
-SpecSage is a small **Retrieval-Augmented Generation (RAG)** system:
+## Quick start
 
-1. Load a JWT spec into a vector database (Chroma)
-2. When you ask a question, find the closest passages by meaning
-3. Ask Gemini to answer **only** from those passages
-4. Show which chunks were used (citations)
-
-```
-spec file → chunk → embed → store in Chroma
-                              ↓
-question → embed → retrieve → Gemini → answer + sources
-```
-
----
-
-## What I learned (7 days)
-
-| Day | File | Concept |
-|-----|------|---------|
-| 1 | `day1_embeddings.py` | Text becomes a vector (embedding) |
-| 2 | `day2_chroma.py` | Store & search vectors with Chroma |
-| 3 | `day3_chunking.py` | Split long text with overlap |
-| 4 | `day4_load_spec.py` | Load a real spec: chunk → embed → store → query |
-| 5 | `day5_generate.py` | Full RAG: retrieve + LLM answer |
-| 6 | `day6_citations.py` | Answer with `[1]`/`[2]` + Sources list |
-| 7 | `app.py` | Same RAG brain as a Flask HTTP API |
-
-Shared helper: `embeddings.py` — one `embed()` for the whole project.
-
----
-
-## Tech stack
-
-- **Python 3.12+**
-- **Google Gemini** (`google-genai`) — embeddings + generation
-- **ChromaDB** — persistent vector store (`specsage_db/`)
-- **Flask** — Day 7 API
-- **python-dotenv** — `GEMINI_API_KEY` from `.env`
-
----
-
-## Setup
+You need Docker and a free
+[Gemini API key](https://aistudio.google.com/apikey).
 
 ```bash
-git clone https://github.com/Abuhurrara/specsage.git
-cd specsage
-python3.12 -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+cp .env.example .env   # then add your GEMINI_API_KEY
+docker compose up --build
 ```
 
-Create a `.env` file:
+Open <http://localhost:3000>, create an account, upload a document and ask about
+it. Without a Gemini key the website opens, but documents cannot be processed.
 
-```
-GEMINI_API_KEY=your_key_here
-```
+> On Gemini's free tier, Google may use submitted content to improve its
+> products. Do not upload confidential documents with a free key.
 
----
+## Using the API
 
-## How to run
-
-### Lessons (terminal)
+The API runs at <http://localhost:8000>, with interactive documentation at
+<http://localhost:8000/docs>. Owners can create an API key under Settings. The
+same from a terminal, where the key is also shown only once:
 
 ```bash
-python day1_embeddings.py
-python day2_chroma.py
-python day3_chunking.py
-python day4_load_spec.py   # loads jwt_spec.txt into Chroma
-python day5_generate.py    # interactive Q&A
-python day6_citations.py   # Q&A + citations
+API=http://localhost:8000/api/v1
+
+curl -c cookies.txt $API/auth/register -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "choose-a-long-one"}'
+
+# Changes made with the cookie also need this token.
+CSRF=$(curl -s -b cookies.txt $API/me | sed 's/.*"csrf_token":"\([^"]*\)".*/\1/')
+
+curl -b cookies.txt -H "X-CSRF-Token: $CSRF" -F "file=@policy.pdf" $API/documents
+
+curl -b cookies.txt -H "X-CSRF-Token: $CSRF" $API/workspace/api-keys \
+  -H "Content-Type: application/json" -d '{"name": "My script"}'
 ```
 
-### Day 7 — API
+Ask a question with the key:
 
 ```bash
-python app.py
-```
-
-```bash
-# Health check
-curl http://localhost:5000/
-
-# Ask a question
-curl -X POST http://localhost:5000/ask \
+curl $API/ask -H "Authorization: Bearer specsage_..." \
   -H "Content-Type: application/json" \
-  -d '{"question":"when should a JWT be rejected for being too old?"}'
+  -d '{"question": "How many days of annual leave do I get?"}'
 ```
 
-Example response shape:
+[Using the API](docs/api.md) covers answers, search, errors and limits.
 
-```json
-{
-  "question": "...",
-  "answer": "... [1]",
-  "sources": [
-    {"citation": 1, "chunk_id": "chunk_3", "preview": "..."}
-  ]
-}
+## Integrations
+
+| Connect | How |
+| --- | --- |
+| Your own program | [REST API](docs/api.md) with an API key |
+| n8n and Telegram | [Workflow to import](integrations/n8n/README.md): returns cited answers, and alerts you when nothing is found |
+| AI assistants such as Claude | [MCP server](docs/ai-assistants.md) with search, ask and list tools |
+
+## How it works
+
+See [How SpecSage works](docs/how-it-works.md) for the path from an uploaded file to
+a cited answer.
+
+## Security
+
+- Passwords are hashed with Argon2. Session tokens, invitations and API keys are
+  stored only as hashes.
+- Sessions use an httpOnly cookie. Requests that change data need a CSRF token
+  and must come from an allowed website.
+- Every document and chat query is limited to one workspace on the server.
+- Chats are private to the person who started them, with one exception: owners see
+  the text of questions that found no answer, without a name, so they know which
+  documents are missing.
+- Owners manage members, invitations and API keys. Members upload documents and
+  delete their own.
+- API keys can read documents, search and ask questions. They cannot upload
+  documents, delete them or manage the workspace. Integrations use the same keys.
+- Sign-ups, sign-in attempts, questions and uploads are limited. See `.env.example`.
+
+There is no email service. If someone forgets their password, an administrator
+sets a new one, which also signs that person out everywhere:
+
+```bash
+docker compose run --rm api python -m app.admin reset-password sara@example.com
 ```
 
----
+## Answer quality
 
-## Project layout
+A set of 44 questions in English and Arabic checks whether SpecSage finds the right page,
+answers and cites correctly, and says "not found" when it should. See
+[Answer quality](docs/evals.md) for the results and how to run it yourself.
 
+## Development
+
+GitHub runs all checks below on every push. None of them needs an API key.
+
+Backend:
+
+```bash
+docker compose up -d --wait db
+cd backend
+uv sync
+uv run pytest
+uv run ruff check .
+uv run mypy
 ```
-specsage/
-├── embeddings.py       # shared embed() + Gemini client
-├── jwt_spec.txt        # source document
-├── day1_embeddings.py
-├── day2_chroma.py
-├── day3_chunking.py
-├── day4_load_spec.py
-├── day5_generate.py
-├── day6_citations.py
-├── app.py              # Flask API (Day 7)
-├── requirements.txt
-└── .env                # not committed (API key)
+
+Tests use a separate `specsage_test` database and never call a real AI service.
+
+Website, with the API running on port 8000:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+npm run lint
+npm run typecheck
+npm test
 ```
 
-`specsage_db/` is created at runtime and gitignored.
+Browser tests need the whole product running with a stand-in for the AI. Stop your
+own copy first, because they use the same ports:
 
----
+```bash
+docker compose -p specsage-test -f docker-compose.yml -f docker-compose.test.yml up -d --build --wait
+cd frontend
+npx playwright install chromium
+npm run e2e
+```
 
-## Core idea: `embed()`
+See the [changelog](CHANGELOG.md) for what works so far.
 
-`embed(text)` turns a string into a list of numbers (a **vector**).
+## Known limitations
 
-| Benefit | Why it matters |
-|---------|----------------|
-| Meaning search | Match “too old” to the `exp` claim even if words differ |
-| One shared function | Same model/client everywhere — no copy-paste bugs |
-| Store once, ask many | Embed chunks once; only embed each new question |
+- Email addresses are not verified, and there is no two-factor sign-in.
+- Scanned PDFs are rejected with an explanation. There is no built-in OCR.
+- Word files have no fixed pages, so their citations show the section instead.
+- Arabic PDFs with several text columns may be read in the wrong order.
+- Arabic keyword search does not connect irregular plurals such as عقد and عقود.
+  Finding those depends on vector search.
 
-Without embeddings, you only have exact keyword search. With them, you search by **meaning**.
+## License
 
----
-
-## RAG in one sentence
-
-> **Retrieve the best passages from your docs, then generate an answer from those passages — don’t invent from thin air.**
-
----
-
-## License / notes
-
-Learning / portfolio project. Requires a Gemini API key. Free-tier quotas may rate-limit if you re-embed often.
+MIT. See [LICENSE](LICENSE).

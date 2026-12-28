@@ -1,0 +1,9 @@
+@page { size: A4; margin: 22mm 20mm; }
+body { font: 11.5pt/1.55 "IBM Plex Sans", "IBM Plex Sans Arabic", "Geeza Pro", Helvetica, sans-serif; margin: 0; }
+section { break-after: page; }
+section:last-child { break-after: auto; }
+h1 { font-size: 22pt; margin: 0 0 8pt; }
+h2 { font-size: 16pt; margin: 0 0 8pt; }
+h3 { font-size: 13pt; margin: 14pt 0 4pt; }
+p, li { margin: 0 0 7pt; }
+.label { font-size: 9pt; }
