@@ -22,13 +22,18 @@ async def clean_up() -> None:
 
 
 async def run() -> None:
-    settings = get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(get_settings().log_level)
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for name in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(name, stop.set)
+    await work(stop)
+    await get_engine().dispose()
 
+
+async def work(stop: asyncio.Event) -> None:
+    """Process documents until `stop` is set."""
+    settings = get_settings()
     if not is_configured(settings):
         # Stay up so that documents wait in the queue until a key is added.
         logger.warning("worker_paused", extra={"reason": "the AI provider has no API key"})
@@ -52,7 +57,6 @@ async def run() -> None:
                 await asyncio.wait_for(stop.wait(), settings.worker_poll_seconds)
             except TimeoutError:
                 continue
-    await get_engine().dispose()
     logger.info("worker_stopped")
 
 

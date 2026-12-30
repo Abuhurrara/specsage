@@ -1,0 +1,25 @@
+# Render Blueprint for a free demo. See docs/deployment.md.
+services:
+  - type: web
+    name: specsage-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerCommand: python -m app.all_in_one
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      # Render asks for these when the service is created.
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: SIGNUP_ENABLED
+        sync: false

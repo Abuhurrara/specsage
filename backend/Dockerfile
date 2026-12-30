@@ -5,12 +5,14 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
 
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-cache
+# Compiled files make starting much faster, above all on a small processor.
+RUN uv sync --frozen --no-dev --no-cache --compile-bytecode
 
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY app ./app
 COPY mcp_server ./mcp_server
+RUN python -m compileall -q app mcp_server alembic
 
 RUN useradd --system --uid 10001 app
 USER app

@@ -39,6 +39,11 @@ Nothing has been released yet. This lists what works on the development branch.
 - An MCP server that lets AI assistants ask, search and list documents, but not change
   them.
 
+### Hosting
+
+- The API and the worker can run as one small service, for hosts with a single free
+  machine. `render.yaml` and a guide describe a free demo with Render, Neon and Vercel.
+
 ### Quality checks
 
 - An evaluation with 44 questions in English and Arabic, scored by fixed rules. It
