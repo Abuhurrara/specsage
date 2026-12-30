@@ -1,8 +1,8 @@
 # Changelog
 
-Nothing has been released yet. This lists what works on the development branch.
+What SpecSage does today.
 
-## Unreleased
+## 0.1.0
 
 ### Documents and answers
 
@@ -48,12 +48,12 @@ Nothing has been released yet. This lists what works on the development branch.
 
 - An evaluation with 44 questions in English and Arabic, scored by fixed rules. It
   continues where it stopped when a free tier's limit is reached.
+- Measured with a real AI model: 43 of 44 questions fully right. See
+  [Answer quality](docs/evals.md).
 - GitHub checks style, types, database migrations, all tests and the Docker images on
   every push.
 - A heading without text of its own is no longer stored as a separate passage.
 
 ### Not verified yet
 
-- Answer quality with a real AI model. The evaluation is ready but has not been run.
-- Alerts through the real Telegram service. Tests used a local stand-in.
 - The MCP server inside a specific assistant. It was tested with a standard MCP client.
