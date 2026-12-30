@@ -1,5 +1,6 @@
 """Application settings, read from environment variables."""
 
+import re
 from functools import lru_cache
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
@@ -90,6 +91,12 @@ class Settings(BaseSettings):
     @classmethod
     def blank_is_unset(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("database_url")
+    @classmethod
+    def use_installed_driver(cls, value: str) -> str:
+        # Hosting services show addresses without a driver, or with the old short name.
+        return re.sub(r"^postgres(ql)?://", "postgresql+psycopg://", value)
 
     @field_validator("frontend_origins", mode="before")
     @classmethod

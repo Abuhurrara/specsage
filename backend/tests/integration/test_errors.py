@@ -125,6 +125,12 @@ def test_production_settings():
     assert settings.frontend_origins == ["https://app.example.com"]
 
 
+@pytest.mark.parametrize("scheme", ["postgres", "postgresql", "postgresql+psycopg"])
+def test_database_address_from_a_hosting_service(scheme):
+    settings = Settings(database_url=f"{scheme}://app:private@db/specsage?sslmode=require")
+    assert settings.database_url == "postgresql+psycopg://app:private@db/specsage?sslmode=require"
+
+
 @pytest.mark.parametrize(
     "change",
     [
