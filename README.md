@@ -5,8 +5,8 @@
 Ask questions about your company documents, in English or Arabic, and get
 answers with citations to the exact page.
 
-SpecSage is an independently built product and is under active development. The
-website, the API and the integrations below work today.
+SpecSage is an independently built product. The website, the API and the integrations
+below work today.
 
 - **Ask and check.** Answers appear as they are written. Each citation opens the
   passage it came from, with its page number and a link to that page of the PDF.
@@ -110,8 +110,28 @@ docker compose run --rm api python -m app.admin reset-password sara@example.com
 ## Answer quality
 
 A set of 44 questions in English and Arabic checks whether SpecSage finds the right page,
-answers and cites correctly, and says "not found" when it should. See
-[Answer quality](docs/evals.md) for the results and how to run it yourself.
+answers and cites correctly, and says "not found" when it should. Results with
+`gemini-3.5-flash-lite`:
+
+| Measure | Result |
+| --- | --- |
+| Right page found | 32 of 32 |
+| Expected facts in the answer | 31 of 32 |
+| Citations that point to a right page | 34 of 34 |
+| "Not found" when the documents hold no answer | 12 of 12 |
+| Everything right | 43 of 44 |
+
+This is a small set of questions about four sample documents, so your own documents can
+give different results. [Answer quality](docs/evals.md) lists every question, the mistake
+and the limits.
+
+To measure it yourself, add `GEMINI_API_KEY` to `.env` and run:
+
+```bash
+docker compose up -d --wait db
+cd backend
+uv run python -m evals --report
+```
 
 ## Development
 
