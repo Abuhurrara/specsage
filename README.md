@@ -79,6 +79,11 @@ curl $API/ask -H "Authorization: Bearer specsage_..." \
 See [How SpecSage works](docs/how-it-works.md) for the path from an uploaded file to
 a cited answer.
 
+## Deployment
+
+[Deploying a free demo](docs/deployment.md) puts SpecSage online with Vercel, Render and
+Neon, and explains the limits of their free plans.
+
 ## Security
 
 - Passwords are hashed with Argon2. Session tokens, invitations and API keys are
